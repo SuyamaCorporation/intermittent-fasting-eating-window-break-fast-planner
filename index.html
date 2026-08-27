@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>断食 食事時間帯 16:8 ファスティングプランナー</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-950 text-white min-h-screen">
+  <div class="max-w-lg mx-auto px-4 py-8">
+    <h1 class="text-2xl font-bold text-center mb-2 text-amber-400">🍽️ ファスティングプランナー</h1>
+    <p class="text-center text-gray-400 text-sm mb-6">断食プロトコル・食事時間帯を管理</p>
+
+    <!-- プロトコル選択 -->
+    <div class="bg-gray-800 rounded-xl p-5 mb-4">
+      <label class="block text-sm font-semibold text-amber-300 mb-3" for="protocol">断食プロトコル</label>
+      <div class="grid grid-cols-3 gap-2" role="radiogroup" aria-label="断食プロトコル選択">
+        <button class="protocol-btn bg-amber-500 text-black rounded-lg py-2 text-sm font-bold" data-fast="16" data-eat="8" aria-pressed="true">16:8</button>
+        <button class="protocol-btn bg-gray-700 rounded-lg py-2 text-sm font-bold" data-fast="18" data-eat="6" aria-pressed="false">18:6</button>
+        <button class="protocol-btn bg-gray-700 rounded-lg py-2 text-sm font-bold" data-fast="20" data-eat="4" aria-pressed="false">20:4</button>
+        <button class="protocol-btn bg-gray-700 rounded-lg py-2 text-sm font-bold" data-fast="14" data-eat="10" aria-pressed="false">14:10</button>
+        <button class="protocol-btn bg-gray-700 rounded-lg py-2 text-sm font-bold" data-fast="23" data-eat="1" aria-pressed="false">23:1</button>
+        <button class="protocol-btn bg-gray-700 rounded-lg py-2 text-sm font-bold" data-fast="12" data-eat="12" aria-pressed="false">12:12</button>
+      </div>
+    </div>
+
+    <!-- 最終食事時刻 -->
+    <div class="bg-gray-800 rounded-xl p-5 mb-4">
+      <label class="block text-sm font-semibold text-amber-300 mb-2" for="lastMeal">最終食事時刻（昨夜）</label>
+      <input type="time" id="lastMeal" value="20:00"
+        class="w-full bg-gray-700 border border-gray-600 rounded-lg px-3 py-2 text-white text-lg focus:outline-none focus:ring-2 focus:ring-amber-400"
+        aria-label="最終食事時刻">
+    </div>
+
+    <!-- 結果表示 -->
+    <div class="bg-gray-800 rounded-xl p-5 mb-4" aria-live="polite">
+      <div class="grid grid-cols-2 gap-4 mb-4">
+        <div class="bg-green-900/50 rounded-lg p-3 text-center">
+          <div class="text-xs text-green-400 mb-1">ブレイクファスト</div>
+          <div id="breakFastTime" class="text-2xl font-bold text-green-300">12:00</div>
+        </div>
+        <div class="bg-red-900/50 rounded-lg p-3 text-center">
+          <div class="text-xs text-red-400 mb-1">ラストミール</div>
+          <div id="lastMealTime" class="text-2xl font-bold text-red-300">20:00</div>
+        </div>
+      </div>
+      <div class="bg-amber-900/40 rounded-lg p-3 text-center mb-3">
+        <div class="text-xs text-amber-400 mb-1">食事可能時間帯</div>
+        <div id="eatingWindow" class="text-lg font-bold text-amber-300">12:00 〜 20:00（8時間）</div>
+      </div>
+      <!-- 断食カウントダウン -->
+      <div class="bg-blue-900/40 rounded-lg p-3 text-center">
+        <div class="text-xs text-blue-400 mb-1">現在の断食残り時間</div>
+        <div id="countdown" class="text-2xl font-bold text-blue-300">--:--</div>
+        <div id="statusMsg" class="text-xs text-gray-400 mt-1"></div>
+      </div>
+    </div>
+
+    <!-- 今日の記録 -->
+    <div class="bg-gray-800 rounded-xl p-5 mb-4">
+      <div class="flex items-center justify-between mb-3">
+        <h2 class="text-sm font-semibold text-amber-300">今日の記録</h2>
+        <button id="logBtn" class="bg-amber-500 hover:bg-amber-400 text-black px-3 py-1 rounded-lg text-xs font-bold" aria-label="記録を追加">+ 記録</button>
+      </div>
+      <div id="logList" class="space-y-1 text-sm text-gray-300 min-h-8"></div>
+    </div>
+
+    <!-- 進捗バー -->
+    <div class="bg-gray-800 rounded-xl p-5">
+      <div class="text-xs text-gray-400 mb-2">断食進捗</div>
+      <div class="w-full bg-gray-700 rounded-full h-4" role="progressbar" aria-label="断食進捗">
+        <div id="progressBar" class="bg-amber-500 h-4 rounded-full transition-all duration-1000" style="width:0%"></div>
+      </div>
+      <div class="flex justify-between text-xs text-gray-500 mt-1">
+        <span>開始</span>
+        <span id="progressPct">0%</span>
+        <span>終了</span>
+      </div>
+    </div>
+
+    <p class="text-center text-xs text-gray-600 mt-6">設定はブラウザに自動保存されます</p>
+  </div>
+
+  <script>
+    function escapeHTML(str) {
+      return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#039;');
+    }
+
+    let fastHours = 16;
+    let eatHours = 8;
+    let logs = JSON.parse(localStorage.getItem('if_logs') || '[]');
+
+    const lastMealInput = document.getElementById('lastMeal');
+    const breakFastTimeEl = document.getElementById('breakFastTime');
+    const lastMealTimeEl = document.getElementById('lastMealTime');
+    const eatingWindowEl = document.getElementById('eatingWindow');
+    const countdownEl = document.getElementById('countdown');
+    const statusMsgEl = document.getElementById('statusMsg');
+    const progressBar = document.getElementById('progressBar');
+    const progressPct = document.getElementById('progressPct');
+    const logList = document.getElementById('logList');
+
+    // Load saved settings
+    const saved = JSON.parse(localStorage.getItem('if_settings') || '{}');
+    if (saved.fastHours) fastHours = saved.fastHours;
+    if (saved.eatHours) eatHours = saved.eatHours;
+    if (saved.lastMeal) lastMealInput.value = saved.lastMeal;
+
+    document.querySelectorAll('.protocol-btn').forEach(btn => {
+      if (parseInt(btn.dataset.fast) === fastHours) {
+        btn.classList.remove('bg-gray-700');
+        btn.classList.add('bg-amber-500', 'text-black');
+        btn.setAttribute('aria-pressed', 'true');
+      }
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.protocol-btn').forEach(b => {
+          b.classList.remove('bg-amber-500','text-black');
+          b.classList.add('bg-gray-700');
+          b.setAttribute('aria-pressed', 'false');
+        });
+        btn.classList.remove('bg-gray-700');
+        btn.classList.add('bg-amber-500','text-black');
+        btn.setAttribute('aria-pressed', 'true');
+        fastHours = parseInt(btn.dataset.fast);
+        eatHours = parseInt(btn.dataset.eat);
+        saveSettings();
+        update();
+      });
+    });
+
+    lastMealInput.addEventListener('change', () => { saveSettings(); update(); });
+
+    function saveSettings() {
+      localStorage.setItem('if_settings', JSON.stringify({ fastHours, eatHours, lastMeal: lastMealInput.value }));
+    }
+
+    function addMinutes(timeStr, mins) {
+      const [h, m] = timeStr.split(':').map(Number);
+      const total = (h * 60 + m + mins + 1440) % 1440;
+      return String(Math.floor(total / 60)).padStart(2,'0') + ':' + String(total % 60).padStart(2,'0');
+    }
+
+    function update() {
+      const lastMeal = lastMealInput.value;
+      const breakFast = addMinutes(lastMeal, fastHours * 60);
+      const lastMealEnd = addMinutes(lastMeal, fastHours * 60 + eatHours * 60);
+
+      breakFastTimeEl.textContent = breakFast;
+      lastMealTimeEl.textContent = lastMealEnd;
+      eatingWindowEl.textContent = `${breakFast} 〜 ${lastMealEnd}（${eatHours}時間）`;
+
+      // countdown
+      const now = new Date();
+      const todayBase = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      const [lh, lm] = lastMeal.split(':').map(Number);
+      let fastStart = new Date(todayBase);
+      fastStart.setHours(lh, lm, 0, 0);
+      // if last meal was yesterday-ish
+      if (now < fastStart) fastStart.setDate(fastStart.getDate() - 1);
+
+      const fastEndMs = fastStart.getTime() + fastHours * 3600000;
+      const diffMs = fastEndMs - now.getTime();
+      const elapsed = now.getTime() - fastStart.getTime();
+      const totalFastMs = fastHours * 3600000;
+      const pct = Math.min(100, Math.max(0, Math.round((elapsed / totalFastMs) * 100)));
+
+      progressBar.style.width = pct + '%';
+      progressPct.textContent = pct + '%';
+
+      if (diffMs <= 0) {
+        const afterEnd = now.getTime() - fastEndMs;
+        if (afterEnd < eatHours * 3600000) {
+          countdownEl.textContent = '食事可能中';
+          countdownEl.className = 'text-2xl font-bold text-green-300';
+          statusMsgEl.textContent = '食事時間帯です。楽しい食事を！';
+        } else {
+          countdownEl.textContent = '断食継続中';
+          countdownEl.className = 'text-2xl font-bold text-blue-300';
+          statusMsgEl.textContent = '食事時間が終了しました。明日のブレイクファストまで頑張りましょう。';
+        }
+      } else {
+        const hh = Math.floor(diffMs / 3600000);
+        const mm = Math.floor((diffMs % 3600000) / 60000);
+        const ss = Math.floor((diffMs % 60000) / 1000);
+        countdownEl.textContent = `${String(hh).padStart(2,'0')}:${String(mm).padStart(2,'0')}:${String(ss).padStart(2,'0')}`;
+        countdownEl.className = 'text-2xl font-bold text-blue-300';
+        statusMsgEl.textContent = `ブレイクファストまで残り ${hh}時間${mm}分`;
+      }
+
+      renderLogs();
+    }
+
+    document.getElementById('logBtn').addEventListener('click', () => {
+      const now = new Date();
+      const timeStr = String(now.getHours()).padStart(2,'0') + ':' + String(now.getMinutes()).padStart(2,'0');
+      const note = prompt('メモを入力（任意）') || '';
+      logs.unshift({ time: timeStr, note: note.trim().slice(0, 50) });
+      if (logs.length > 10) logs = logs.slice(0, 10);
+      localStorage.setItem('if_logs', JSON.stringify(logs));
+      renderLogs();
+    });
+
+    function renderLogs() {
+      if (logs.length === 0) {
+        logList.innerHTML = '<span class="text-gray-500 text-xs">記録がありません</span>';
+        return;
+      }
+      logList.innerHTML = logs.map(l =>
+        `<div class="flex gap-2 text-xs"><span class="text-amber-400 w-10">${escapeHTML(l.time)}</span><span class="text-gray-300">${escapeHTML(l.note) || '記録'}</span></div>`
+      ).join('');
+    }
+
+    update();
+    setInterval(update, 1000);
+  </script>
+</body>
+</html>
